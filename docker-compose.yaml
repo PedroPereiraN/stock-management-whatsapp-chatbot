@@ -1,0 +1,93 @@
+services:
+  redis:
+    image: redis:latest
+    platform: linux/amd64
+    command: redis-server --requirepass default
+    environment:
+      REDIS_USER: default
+      REDIS_PASSWORD: default
+    ports:
+      - "6379:6379"
+    networks:
+      - app_network
+  evolution-api:
+    image: evoapicloud/evolution-api:latest
+    platform: linux/amd64
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_URL=http://localhost:8080
+      - AUTHENTICATION_API_KEY=CHATBOT_EVOLUTION
+      - DATABASE_ENABLED=true
+      - DATABASE_PROVIDER=postgresql
+      - DATABASE_CONNECTION_URI=postgresql://postgres:postgres@postgres:5432/evolution
+      - DATABASE_CONNECTION_CLIENT_NAME=evolution_client
+      - WEBHOOK_GLOBAL_URL=http://n8n:5678/webhook/evolution
+      # Configuração do Redis
+      - CACHE_REDIS_ENABLED=true
+      - CACHE_REDIS_URI=redis://:default@redis:6379
+      - CACHE_REDIS_PREFIX_KEY=evolution
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - app_network
+      
+  postgres:
+    image: postgres:latest
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - app_network
+      
+  app:
+    build:
+      context: ./app
+    volumes:
+      - ./app:/app
+    ports:
+      - "4000:4000"
+    env_file:
+      - ./app/.env
+    environment:
+      - VIRTUAL_ENVIRONMENT=${VIRTUAL_ENVIRONMENT:-dev}
+    command: >
+      sh -c "if [ \"$VIRTUAL_ENVIRONMENT\" = 'prod' ]; then
+              pnpm build:create && pnpm build:run;
+            else
+              pnpm dev;
+            fi"
+    depends_on:
+      - postgres
+    networks:
+      - app_network
+      
+  pgadmin:
+    image: dpage/pgadmin4
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=email@email.com
+      - PGADMIN_DEFAULT_PASSWORD=password@123
+    networks:
+      - app_network
+      
+volumes:
+  evolution_instances:
+  postgres_data:
+
+networks:
+  app_network:
+    driver: bridge
