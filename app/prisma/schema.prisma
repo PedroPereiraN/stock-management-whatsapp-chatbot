@@ -1,0 +1,80 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// cadastro de empresas
+model Tenant {
+  id String @id
+  name String
+  users User[]
+  products Product[]
+  productMovements ProductMovement[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime? @updatedAt
+}
+
+model User {
+  id String @id
+  phone String @unique
+  name String?
+  tenantId String 
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  movements ProductMovement[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime? @updatedAt
+  
+  @@index([tenantId])
+  @@index([phone])
+}
+
+// a tabela de produto também é responsavel por armazenar um resumo sobre as suas informações de estoque
+model Product {
+  id String @id
+  genericName String 
+  internalCode Int
+  unitOfMeasurement String?
+  totalQuantityOfInputs Float //quantidade total do produto que entrou no estoque 
+  totalQuantityOfOutputs Float //quantidade total do produto que saiu do estoque
+  balance Float //quantidade total atual do produto que está no estoque
+  movements ProductMovement[]
+  tenantId String 
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  extraInfo   Json?    @default("{}") 
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime? @updatedAt
+
+  @@index([tenantId])
+  @@index([genericName])
+  @@unique([tenantId, internalCode])
+}
+
+model ProductMovement {
+  id String @id
+  type String
+  situation String
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  responsibleUserId String
+  responsibleUser User @relation(fields: [responsibleUserId], references: [id])
+  quantity Float
+  description String?
+  movementDate DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime? @updatedAt
+
+  @@index([tenantId])
+  @@index([productId])
+}

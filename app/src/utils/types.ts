@@ -1,0 +1,6 @@
+export type AIActions =
+  | "MESSAGE"
+  | "CREATE_PRODUCTS"
+  | "GET_MOVEMENTS"
+  | "CREATE_MOVEMENTS"
+  | "GENERATE_REPORT";
